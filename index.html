@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffd23f">
+<meta name="theme-color" content="#fff9ec">
 <title>Sur quel ton</title>
 
 <meta name="description" content="Jeu d'ambiance : jouez un mot, un geste ou un son dans une situation secrète, les autres devinent laquelle.">
@@ -14,14 +14,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sur quel ton">
 <script src="config.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap">
+<link rel="preload" href="fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#17140a);--ink:light-dark(#14110a,#fff6d6);--card:light-dark(#ffffff,#26210f);--line:light-dark(#14110a,#fff6d6);--blue:light-dark(#1f4bff,#7d97ff);--red:light-dark(#ff3d2e,#ff6b5e);--soft:light-dark(#fff3c2,#332c12);--mute:light-dark(#5a4f2e,#c9bd93)}
+@font-face{font-family:Outfit;src:url(fonts/outfit-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+
+:root{color-scheme:light dark;--bg:light-dark(#fff9ec,#191728);--ink:light-dark(#201d32,#fff6d6);--card:light-dark(#ffffff,#29263d);--line:light-dark(#201d32,#fff6d6);--blue:light-dark(#5045ed,#acaaff);--red:light-dark(#ff3d2e,#ff6b5e);--soft:light-dark(#fff3c2,#332c12);--mute:light-dark(#534e60,#c9bd93)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 h1,h2,h3{margin:0;line-height:1.05}
@@ -44,7 +45,11 @@ h1,h2,h3{margin:0;line-height:1.05}
     Sur quel ton ?
   </div>
   <div class="score"><span id="hud" class="score"></span></div>
+  <button id="help"><span aria-hidden="true">?</span> Règles</button>
 </header>
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <form method="dialog"><h2 id="rulesTitle">Comment jouer ?</h2><button class="icon" aria-label="Fermer">×</button></form>
+</dialog>
 
 <style>
 main{max-width:760px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
@@ -67,9 +72,7 @@ main{max-width:760px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-righ
 
 <style>
 /* accueil */
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:18px}
-.hero svg{width:100%;height:auto;max-height:260px}
-@media(max-width:560px){.hero{grid-template-columns:1fr}.hero svg{max-height:190px;order:-1}}
+
 .plist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 8px 6px 14px;border-radius:999px;border:2px solid var(--line);background:var(--soft);font-weight:700}
 .chip button{width:32px;height:32px;border-radius:50%;font-weight:900;font-size:18px;line-height:1}
@@ -103,11 +106,11 @@ main{max-width:760px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-righ
 .sits li+li{border-top:1.5px dashed color-mix(in srgb,var(--line) 30%,transparent)}
 .num{width:38px;height:38px;border-radius:12px;border:2.5px solid var(--line);display:grid;place-items:center;font-weight:900;font-size:18px;background:var(--card)}
 .sits li.on{background:var(--blue);color:#fff;border-top-color:transparent}
-.sits li.on .num{background:#fff;color:#14110a;border-color:#fff}
+.sits li.on .num{background:#fff;color:#201d32;border-color:#fff}
 .sits li.dim{opacity:.45}
 .voters{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
 .voters span{font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--ink)}
-.sits li.on .voters span{background:#fff;color:#14110a}
+.sits li.on .voters span{background:#fff;color:#201d32}
 </style>
 
 <style>
@@ -144,9 +147,56 @@ main{max-width:760px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-righ
 /* mode en ligne */
 .field{width:100%;font:inherit;font-size:17px;min-height:50px;padding:10px 14px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink)}
 .field.code,.add input.code{text-transform:uppercase;letter-spacing:.3em;font-weight:800;max-width:170px}
-.choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-.choice .panel{margin:0}
-@media(max-width:640px){.choice{grid-template-columns:1fr}}
+body:has(.hero){background-image:radial-gradient(light-dark(#e9dfc9,#342f44) 1px,transparent 1.2px);background-size:21px 21px}
+body:has(.hero) .top,main:has(.hero){max-width:1080px}
+body:has(.hero) .top{padding-top:max(24px,env(safe-area-inset-top))}
+.logo{font-size:24px;letter-spacing:-.025em}
+.logo svg{transform:rotate(-9deg)}
+.logo svg path{fill:#ffce39;stroke:#201d32}
+.logo svg circle:last-child{fill:#201d32}
+#help{display:none}
+body:has(.hero) #help{display:flex;align-items:center;gap:8px;font-weight:700;min-height:44px}
+#help span{border:2px solid;border-radius:50%;width:24px;line-height:20px}
+dialog{background:var(--card);color:var(--ink);border:3px solid;border-radius:24px;width:min(92%,540px);padding:24px}
+dialog::backdrop{background:#15122699}
+dialog form{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.home{display:grid;grid-template-columns:1.13fr 1fr;gap:6%;align-items:center;margin:clamp(28px,8vh,100px) 0 32px}
+.hero h1{font-size:clamp(48px,5.9vw,73px);letter-spacing:-.025em;font-weight:900;line-height:1}
+.hero em{color:var(--blue);font-style:normal}
+.hero .lead{font-size:20px;max-width:425px;margin:22px 0;color:var(--ink)}
+.hero svg{display:block;width:90%;margin:auto}
+.choice{display:grid;gap:21px}
+.choice .panel{margin:0;padding:26px}
+.choice h2{display:flex;align-items:center;gap:10px;font-size:25px;letter-spacing:-.02em;font-weight:800}
+.choice h2 svg{width:30px;flex:none}
+.choice p{margin:9px 0 18px;font-size:16px;line-height:1.35}
+.choice .note{font-size:14px;margin:15px 0 0}
+.choice .local-mode{background:light-dark(#ffe28a,#41331c)}
+.choice .field,#jcode{background:var(--card);border-width:2px;border-radius:12px}
+#joinf{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+#jcode{max-width:none;width:100%;text-align:center;letter-spacing:.18em}
+.btn{border-radius:13px;box-shadow:3px 4px 0 var(--line)}
+.btn.blue,.rules li:before{background:#5045ed}
+.btn:disabled{opacity:.65}
+@media(hover:hover){
+  .btn:enabled:hover:not(:active){transform:translateY(-2px);box-shadow:3px 6px var(--line)}
+  #help:hover{color:var(--blue)}
+}
+@media(max-width:850px){
+  .choice.offline .local-mode{order:-1}
+  .home{display:block;margin:20px auto;max-width:510px}
+  .hero{text-align:center}
+  .hero .lead{margin:12px auto;font-size:17px}
+  .hero svg{height:150px;margin-bottom:18px}
+  .hero h1{font-size:clamp(38px,11vw,56px)}
+  .choice .panel{padding:18px}
+  .choice h2{font-size:22px}
+  #joinf .btn{padding-inline:6px;font-size:16px}
+  body:has(.hero) .top{padding-top:max(10px,env(safe-area-inset-top))}
+  .logo{font-size:20px;gap:4px}
+  #help{font-size:14px}
+}
+
 .codebox{text-align:center}
 .code{font-size:clamp(54px,16vw,88px);font-weight:900;letter-spacing:.14em;line-height:1;margin:6px 0 4px;color:var(--blue)}
 .center{text-align:center}
@@ -313,26 +363,46 @@ const fresh=()=>{const p=loadPrefs();return{mode:'menu',screen:'setup',players:p
 
 /* ---------- éléments communs ---------- */
 const HERO=`<section class="hero">
-    <div><h1 class="big">Le même mot, six intentions.</h1>
-    <p class="lead">Jouez une phrase, un geste ou un son dans une situation secrète. Vos amis doivent deviner laquelle, juste à votre façon de le faire.</p></div>
-    <svg viewBox="0 0 320 240" aria-hidden="true">
-      <ellipse cx="165" cy="222" rx="128" ry="12" fill="var(--line)" opacity=".18"/>
-      <g transform="rotate(-9 110 125)"><rect x="40" y="38" width="128" height="172" rx="18" fill="var(--card)" stroke="var(--line)" stroke-width="4"/><rect x="40" y="38" width="128" height="48" rx="18" fill="var(--red)" stroke="var(--line)" stroke-width="4"/><path d="M76 132c10-22 46-22 56 0" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M88 152c6-6 26-6 32 0" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round" opacity=".5"/><text x="104" y="70" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="20" fill="#fff">GESTE</text></g>
-      <g transform="rotate(7 210 120)"><rect x="140" y="30" width="128" height="172" rx="18" fill="var(--card)" stroke="var(--line)" stroke-width="4"/><rect x="140" y="30" width="128" height="48" rx="18" fill="var(--blue)" stroke="var(--line)" stroke-width="4"/><text x="204" y="62" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="20" fill="#fff">MOT</text><text x="204" y="136" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="28" fill="var(--line)">«&#8239;Oui&#8239;»</text><g fill="var(--line)"><rect x="166" y="158" width="76" height="6" rx="3" opacity=".25"/><rect x="176" y="172" width="56" height="6" rx="3" opacity=".25"/></g></g>
-      <g><circle cx="270" cy="200" r="30" fill="var(--ink)"/><text x="270" y="214" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="38" fill="var(--bg)">?</text></g>
-      <g fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round"><path d="M24 70q-12 14 0 28"/><path d="M12 60q-20 24 0 48"/></g>
-    </svg>
-  </section>`;
-const RULES=`<div class="panel" style="margin-top:22px">
-    <h3>Comment on joue</h3>
+  <div>
+    <h1>Le même mot,<br><em>six intentions.</em></h1>
+    <p class="lead">Un mot, un geste ou un son à jouer. À vos amis de deviner la situation secrète parmi les six proposées !</p>
+  </div>
+  <svg viewBox="0 0 430 245" aria-hidden="true" fill="#201d32" stroke="#201d32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(88 56) rotate(-13 68 82)">
+      <rect x="4" y="6" width="136" height="164" rx="19"/>
+      <rect width="136" height="164" rx="19" fill="#ffce39"/>
+      <path d="M37 70q10-21 22 0m18 0q11-21 22 0" fill="none" stroke-width="6"/>
+      <path d="M36 87q33 11 64 0c-6 55-58 52-64 0Z"/>
+      <path d="M50 115q15-16 36 0-17 19-36 0" fill="#ff7885" stroke="none"/>
+      <path d="M19 18v12m-6-6h12m92 110v12m-6-6h12"/>
+    </g>
+    <g transform="translate(207 44) rotate(12 68 82)">
+      <rect x="4" y="6" width="136" height="164" rx="19"/>
+      <rect width="136" height="164" rx="19" fill="#ff96ba"/>
+      <path d="M33 53l22-8m23 0 22 8" fill="none" stroke-width="6"/>
+      <ellipse cx="49" cy="73" rx="6" ry="11"/><ellipse cx="85" cy="73" rx="6" ry="11"/>
+      <ellipse cx="67" cy="109" rx="11" ry="15"/>
+      <path d="M19 18v12m-6-6h12m92 110v12m-6-6h12"/>
+    </g>
+    <g transform="translate(145 6) rotate(-5 54 28)">
+      <path d="M28 0h52a28 28 0 0 1 0 56H51L31 72l3-16h-6a28 28 0 0 1 0-56Z" fill="#5045ed"/>
+      <text x="54" y="39" text-anchor="middle" fill="white" stroke="none" font-weight="850" font-size="32">Oui !</text>
+    </g>
+    <path d="M49 103l-19-9m17 29-25 3m39-41L49 68m318 24 18-11m-14 32 25 3" fill="none" stroke="currentColor" stroke-width="5"/>
+    <path d="M358 161q2 21 21 24-19 2-21 24-4-22-21-24 18-4 21-24Z" fill="#ffce39"/>
+    <path d="M92 12q2 17 17 19-15 2-17 19-2-17-17-19 15-2 17-19Z" fill="#ff96ba"/>
+  </svg>
+</section>`;
+const rules=document.querySelector('#rules');
+document.querySelector('#help').onclick=()=>rules.showModal();
+rules.insertAdjacentHTML('beforeend',`
     <ol class="rules">
       <li>Une carte s'affiche : un mot, un geste ou un son, et six situations numérotées que tout le monde voit.</li>
       <li>Le joueur actif découvre seul son numéro secret, de 1 à 6.</li>
       <li>Il joue la carte comme dans sa situation : uniquement ce mot, ce geste ou ce son, mais avec le ton, l'expression et l'attitude qui vont avec.</li>
       <li>Les autres votent sans se concerter. Chaque bonne réponse rapporte 1 point à l'équipe.</li>
       <li>L'équipe gagne si elle marque au moins la moitié des points possibles.</li>
-    </ol>
-  </div>`;
+    </ol>`);
 
 const cardHTML=(ci,key,opts={})=>{const [t,p,sits]=CARDS[ci];const anim=key!==dealt;dealt=key;return`<article class="card" style="${anim?'':'animation:none'}">
   <div class="card-head"><div class="row" style="gap:6px"><span class="tag ${t}">${TYPES[t]}</span>${CARDS[ci][3]?`<span class="tag pk">${packName(CARDS[ci][3])}</span>`:''}</div><div class="prompt">${esc(p)}</div></div>
@@ -361,21 +431,21 @@ const togglePack=(arr,id)=>{const i=arr.indexOf(id);if(i<0)arr.push(id);else if(
 function menu(){
   const off=roomSt!=='ok';
   const msg=O.fail?`<p class="note" style="color:var(--red);font-weight:700">${esc(O.fail)}</p>`:roomSt==='wait'?'<p class="note">Connexion au mode en ligne…</p>':roomSt==='none'?`<p class="note">${esc(roomMsg||'Le mode en ligne n\'est pas disponible.')}</p>`:'';
-  return HERO+`<div class="choice">
+  return `<div class="home">`+HERO+`<div class="choice${roomSt==='none'?' offline':''}">
   <div class="panel">
-    <h3>Chacun son téléphone</h3>
-    <p class="muted" style="margin:-4px 0 12px">Créez une partie : vos amis ouvrent cette page et la rejoignent avec le code.</p>
+    <h2><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="3" width="13" height="23" rx="3"/><path d="M21 7h5q3 0 3 3v16q0 3-3 3h-8M9 22h1m12 3h1"/></svg>Chacun son téléphone</h2>
+    <p class="muted">Créez une partie ou rejoignez vos amis avec leur code.</p>
     <div class="opt"><label for="myname">Votre prénom</label><input id="myname" class="field" maxlength="16" value="${esc(ME.name)}" placeholder="Ex. Léa" autocomplete="nickname"></div>
     <button class="btn wide blue" id="create" ${off?'disabled':''}>Créer une partie</button>
-    <form class="add" id="joinf" style="margin-top:12px"><input id="jcode" class="code" maxlength="4" placeholder="Code" value="${esc(O.jc||hashCode())}" autocomplete="off" autocapitalize="characters" aria-label="Code de la partie"><button class="btn alt" ${off?'disabled':''}>Rejoindre</button></form>
+    <form class="add" id="joinf"><input id="jcode" class="code" maxlength="4" placeholder="Code" value="${esc(O.jc||hashCode())}" autocomplete="off" autocapitalize="characters" aria-label="Code de la partie"><button class="btn alt" ${off?'disabled':''}>Rejoindre</button></form>
     ${msg}
   </div>
-  <div class="panel">
-    <h3>Un seul téléphone</h3>
-    <p class="muted" style="margin:-4px 0 12px">On se passe le téléphone. Pratique si tout le monde n'a pas accès à cette page.</p>
-    <button class="btn wide alt" id="tolocal">Jouer sur un seul téléphone</button>
+  <div class="panel local-mode">
+    <h2><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8" y="3" width="16" height="26" rx="4"/><path d="M15 24h2"/></svg>Un seul téléphone</h2>
+    <p class="muted">Passez-vous le téléphone à tour de rôle, même hors ligne.</p>
+    <button class="btn wide alt" id="tolocal">Jouer sur cet appareil</button>
   </div>
-  </div>`+RULES;
+  </div></div>`;
 }
 
 /* ---------- mode un seul téléphone ---------- */
@@ -786,7 +856,7 @@ function start(d){
     room=r;roomSt=r?'ok':'none';
     if(r&&pend&&ME.name&&S.mode==='menu')enter(pend,isHostOf(pend));
     else if(S.mode==='menu')render();
-  }).catch(()=>{roomSt='none';roomMsg=navigator.onLine===false?'Pas de connexion internet : le mode en ligne reviendra avec le réseau. Le mode « un seul téléphone » marche hors ligne.':'Impossible de joindre le serveur du mode en ligne. Vérifiez config.js, ou rouvrez l\'appli dans un instant.';if(S.mode==='menu')render()});
+  }).catch(()=>{roomSt='none';roomMsg=navigator.onLine===false?'Pas de connexion internet : le mode en ligne reviendra avec le réseau. Le mode « un seul téléphone » marche hors ligne.':'Mode en ligne indisponible. Réessayez dans un instant.';if(S.mode==='menu')render()});
 }
 let saved=null;try{saved=JSON.parse(ls('sqt-state')||'null')}catch(e){}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??saved??{});
