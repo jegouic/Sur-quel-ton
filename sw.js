@@ -1,6 +1,6 @@
 // Garde l'appli disponible hors ligne. Changez VERSION à chaque mise à jour du jeu.
-const VERSION = 'sqt-v2';
-const CORE = ['./fonts/outfit-latin-wght-normal.woff2', './', './index.html', './config.js', './manifest.webmanifest',
+const VERSION = 'sqt-v3';
+const CORE = ['./intentions.webp', './fonts/fraunces-latin-wght-normal.woff2', './fonts/outfit-latin-wght-normal.woff2', './', './index.html', './config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg'];
 
 self.addEventListener('install', e => {
