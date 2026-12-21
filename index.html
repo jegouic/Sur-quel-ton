@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd23f">
+<title>Sur quel ton</title>
+
+<meta name="description" content="Jeu d'ambiance : jouez un mot, un geste ou un son dans une situation secrète, les autres devinent laquelle.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sur quel ton">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#17140a);--ink:light-dark(#14110a,#fff6d6);--card:light-dark(#ffffff,#26210f);--line:light-dark(#14110a,#fff6d6);--blue:light-dark(#1f4bff,#7d97ff);--red:light-dark(#ff3d2e,#ff6b5e);--soft:light-dark(#fff3c2,#332c12);--mute:light-dark(#5a4f2e,#c9bd93)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.05}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));max-width:760px;margin:0 auto}
+.logo{white-space:nowrap;font-weight:900;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.logo svg{width:34px;height:34px}
+.score{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;margin-left:auto;font-weight:700;font-size:14px}
+.pill,.icon{flex:none}.pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px 12px;white-space:nowrap}
+.icon{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;font-weight:800}
+</style>
+<header class="top">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 8h28a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H17l-8 7v-7H6a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z" fill="var(--card)" stroke="var(--line)" stroke-width="2.5"/><circle cx="13" cy="18.5" r="2.3" fill="var(--red)"/><circle cx="20" cy="18.5" r="2.3" fill="var(--blue)"/><circle cx="27" cy="18.5" r="2.3" fill="var(--line)"/></svg>
+    Sur quel ton ?
+  </div>
+  <div class="score"><span id="hud" class="score"></span></div>
+</header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.big{font-size:clamp(32px,8vw,50px);font-weight:900;letter-spacing:-.02em;margin:10px 0 6px}
+.lead{font-size:17px;color:var(--mute);margin:0 0 18px;max-width:60ch}
+.panel{background:var(--card);border:2.5px solid var(--line);border-radius:22px;padding:18px;box-shadow:5px 6px 0 var(--line);margin-bottom:18px}
+.panel h3{font-size:18px;margin-bottom:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:12px 22px;border-radius:16px;border:2.5px solid var(--line);background:var(--ink);color:var(--bg);font-weight:800;font-size:18px;box-shadow:4px 4px 0 var(--line);transition:transform .08s}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--line)}
+.btn.alt{background:var(--card);color:var(--ink)}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>.btn{flex:1 1 180px}
+.stack{display:grid;gap:12px}
+.muted{color:var(--mute);font-size:14px}
+</style>
+<main id="app" aria-live="polite"></main>
+
+<style>
+/* accueil */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:18px}
+.hero svg{width:100%;height:auto;max-height:260px}
+@media(max-width:560px){.hero{grid-template-columns:1fr}.hero svg{max-height:190px;order:-1}}
+.plist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 8px 6px 14px;border-radius:999px;border:2px solid var(--line);background:var(--soft);font-weight:700}
+.chip button{width:32px;height:32px;border-radius:50%;font-weight:900;font-size:18px;line-height:1}
+.chip button:hover{background:var(--red);color:#fff}
+.add{display:flex;gap:8px}
+.add input{flex:1;font:inherit;font-size:17px;min-height:50px;padding:10px 14px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));border:2.5px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{min-height:50px;padding:8px 10px;font-weight:700;border-left:2px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.opt{display:grid;gap:8px;margin-bottom:14px}
+.opt label{font-weight:700}
+.rules{counter-reset:r;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.rules li{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:start}
+.rules li::before{counter-increment:r;content:counter(r);width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
+</style>
+
+<style>
+/* carte de jeu */
+.who{display:flex;align-items:center;gap:10px;margin:6px 0 14px;flex-wrap:wrap}
+.who b{font-size:clamp(26px,6vw,36px);font-weight:900;line-height:1.05}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-weight:800;font-size:14px;color:#fff;background:var(--blue)}
+.tag.geste{background:var(--red)}
+.tag.son{background:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:3px solid var(--line);border-radius:26px;box-shadow:7px 8px 0 var(--line);overflow:hidden;margin-bottom:20px;animation:deal .35s ease-out}
+@keyframes deal{from{transform:translateY(14px) rotate(-1.5deg);opacity:0}}
+.card-head{padding:18px 20px 16px;border-bottom:3px solid var(--line);display:grid;gap:8px;background:var(--soft)}
+.prompt{font-size:clamp(30px,8vw,48px);font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.sits{list-style:none;margin:0;padding:8px 10px 10px}
+.sits li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;padding:9px 10px;border-radius:14px;font-size:17px;font-weight:500}
+.sits li+li{border-top:1.5px dashed color-mix(in srgb,var(--line) 30%,transparent)}
+.num{width:38px;height:38px;border-radius:12px;border:2.5px solid var(--line);display:grid;place-items:center;font-weight:900;font-size:18px;background:var(--card)}
+.sits li.on{background:var(--blue);color:#fff;border-top-color:transparent}
+.sits li.on .num{background:#fff;color:#14110a;border-color:#fff}
+.sits li.dim{opacity:.45}
+.voters{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.voters span{font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.sits li.on .voters span{background:#fff;color:#14110a}
+</style>
+
+<style>
+/* écran secret, votes */
+.secret{display:grid;place-items:center;text-align:center;gap:14px;padding:22px 18px}
+.secret .eye{font-size:16px;font-weight:700;color:var(--mute)}
+.bignum{width:min(62vw,240px);aspect-ratio:3/4;border-radius:26px;border:3px solid var(--line);box-shadow:7px 8px 0 var(--line);display:grid;place-items:center;font-size:clamp(96px,30vw,150px);font-weight:900;background:var(--blue);color:#fff;user-select:none}
+.bignum.hid{background:repeating-linear-gradient(45deg,var(--ink) 0 14px,color-mix(in srgb,var(--ink) 82%,var(--bg)) 14px 28px);color:transparent}
+.bigsit{font-size:20px;font-weight:700;max-width:30ch}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pad button{aspect-ratio:1;max-height:120px;border-radius:20px;border:3px solid var(--line);background:var(--card);font-size:40px;font-weight:900;box-shadow:4px 4px 0 var(--line)}
+.pad button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--line)}
+.count{font-size:clamp(90px,28vw,160px);font-weight:900;text-align:center;line-height:1;margin:10px 0;color:var(--blue)}
+.tick{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.tick button{min-height:54px;border-radius:16px;border:2.5px solid var(--line);background:var(--card);font-weight:800;font-size:17px;padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.tick button[aria-pressed=true]{background:var(--blue);color:#fff}
+.gain{font-size:clamp(40px,10vw,60px);font-weight:900;text-align:center;line-height:1}
+</style>
+
+<style>
+/* fin de partie */
+.verdict{text-align:center;padding:10px 0 4px}
+.meter{height:26px;border:2.5px solid var(--line);border-radius:999px;background:var(--card);overflow:hidden;position:relative;margin:14px 0 6px}
+.meter i{display:block;height:100%;background:var(--blue)}
+.meter b{position:absolute;top:-3px;bottom:-3px;left:50%;width:3px;background:var(--red)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(70px,120px) 1fr auto;gap:10px;align-items:center;font-weight:700}
+.bar div{height:20px;border-radius:999px;background:var(--soft);overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--ink)}
+.bar.acteur div i{background:var(--red)}
+</style>
+
+<style>
+/* mode en ligne */
+.field{width:100%;font:inherit;font-size:17px;min-height:50px;padding:10px 14px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.field.code,.add input.code{text-transform:uppercase;letter-spacing:.3em;font-weight:800;max-width:170px}
+.choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.choice .panel{margin:0}
+@media(max-width:640px){.choice{grid-template-columns:1fr}}
+.codebox{text-align:center}
+.code{font-size:clamp(54px,16vw,88px);font-weight:900;letter-spacing:.14em;line-height:1;margin:6px 0 4px;color:var(--blue)}
+.center{text-align:center}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.st{padding:6px 12px;border-radius:999px;border:2px dashed var(--line);font-weight:700;font-size:15px;opacity:.7}
+.st.ok{border-style:solid;background:var(--ink);color:var(--bg);opacity:1}
+.mine{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-bottom:18px}
+.mine .bignum{width:110px;font-size:72px;border-radius:20px}
+.mine p{margin:0;font-size:18px;font-weight:700}
+.pill.bad{background:var(--red);color:#fff}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.packs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.packs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.packs button{min-height:60px;border-radius:14px;border:2.5px solid var(--line);background:var(--card);font-weight:800;font-size:17px;display:grid;place-items:center;padding:6px;line-height:1.15}
+.packs button small{font-weight:500;font-size:13px;opacity:.75}
+.packs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tag.pk{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.back{min-height:44px;font-weight:700;padding:0 4px;margin-bottom:4px}
+</style>
+
+<script type="module">
+{
+const CARDS=[
+["mot","« Bonjour »",["À son ex, croisé·e au rayon surgelés","À un bébé dans une poussette","Au patron qui vous surprend sur votre téléphone","À un chien qui grogne","Au jury d'un télé-crochet","À la personne qui vous réveille à 4 h du matin"]],
+["mot","« Merci »",["Pour un cadeau franchement moche","Au chirurgien qui vient de vous sauver","Au contrôleur qui vous colle une amende","En recevant un trophée devant 2 000 personnes","À quelqu'un qui vous tient la porte de très loin","Au serveur qui vient de renverser la soupe sur vous"]],
+["mot","« Non »",["À un enfant qui réclame un cinquième bonbon","À une demande en mariage en direct à la télé","En découvrant le score final du match","Au GPS qui dit « faites demi-tour »","À un vendeur qui insiste pour la troisième fois","En lisant ses résultats d'examen"]],
+["mot","« Oui »",["En gagnant au loto","Chez le dentiste, la bouche pleine d'instruments","À la dixième question idiote de la journée","À l'ami qui veut vous emprunter 2 000 €","Réveillé·e en sursaut en pleine réunion","À la question « tu veux du gâteau ? »"]],
+["mot","« Attends »",["Au bus qui démarre sans vous","À quelqu'un sur le point de spoiler la série","Au chat qui pousse un verre vers le bord","Juste avant d'avouer un secret","Au caissier qui annonce le total","À un serpent, très lentement"]],
+["mot","« Encore ? »",["La machine à café est encore en panne","L'enfant veut relire la même histoire","L'ami qui s'est encore fait larguer","Le public réclame un rappel au concert","La belle-mère se ressert du dessert","Il repleut le jour du pique-nique"]],
+["mot","« C'est pas moi »",["Un enfant devant le vase cassé","Un suspect en salle d'interrogatoire","Dans un ascenseur qui sent mauvais","Un footballeur après un tacle","Un chien qui a mangé le rôti","Un politicien face aux journalistes"]],
+["mot","« Bravo »",["À un bébé qui fait ses premiers pas","Ironiquement, au collègue qui a effacé le dossier","À la fin d'un concert de piano","Au chien qui a enfin fait dehors","À soi-même après avoir ouvert un bocal récalcitrant","Au gagnant de la course que vous avez perdue"]],
+["mot","« Allô ? »",["Le réseau coupe dans un tunnel","Dans un film d'horreur, seul·e la nuit","Numéro inconnu en plein rendez-vous galant","Mamie qui n'arrive pas à raccrocher","Quand c'est le patron qui appelle un dimanche","En attendant des résultats très importants"]],
+["mot","« Je t'aime »",["À sa pizza qui sort du four","Sur le quai d'une gare, au moment du départ","Au livreur, par réflexe, en raccrochant","À un bébé qui dort","À son reflet dans le miroir","Dans un mauvais feuilleton dramatique"]],
+["mot","« Ah bon ? »",["À un enfant qui raconte une histoire inventée","En apprenant une nouvelle bouleversante","Au collègue qui raconte ses vacances pour la troisième fois","En apprenant qu'on est licencié","À un ami persuadé que la Terre est plate","En apprenant qu'on a gagné"]],
+["mot","« Au secours »",["Face à une araignée dans la douche","En tombant à l'eau tout habillé·e","Quand la belle-famille débarque sans prévenir","Devant un tableur de 400 lignes","Coincé·e dans un pull trop petit","Dans un vieux film muet, en surjouant"]],
+["mot","« Chut »",["À la bibliothèque","Juste avant une fête surprise","À un bébé qui pleure","À quelqu'un qui va révéler la fin du film","Au chien qui aboie à 3 h du matin","À une salle de concert avant le premier morceau"]],
+["mot","« Pardon »",["En bousculant quelqu'un dans le métro","En marchant sur la queue du chat","Pour se frayer un chemin dans une foule","Après une grosse dispute de couple","À un roi, dans une cour médiévale","Quand on n'a pas entendu pour la quatrième fois"]],
+["mot","« Super »",["En découvrant un cadeau génial","Quand il pleut pile au moment de sortir","Au gamin qui montre son dessin","En apprenant qu'on doit refaire tout le travail","Un animateur de colo surmotivé","Après une très longue journée, épuisé·e"]],
+["mot","« C'est parti »",["Au départ d'un grand huit","Un lundi matin, sans aucune envie","Pour lancer un karaoké","Avant de sauter en parachute","En ouvrant la déclaration d'impôts","Un commentateur au coup d'envoi"]],
+["geste","Lever le pouce",["Au conducteur qui vous laisse passer","En auto-stop sous la pluie","À un plongeur, sous l'eau","À un ami qui montre une tenue affreuse","Au chirurgien, juste avant l'opération","À soi-même dans le miroir avant un entretien"]],
+["geste","Faire coucou de la main",["À un bateau qui part pour toujours","À quelqu'un qui saluait en fait la personne derrière vous","À un bébé","À la foule, depuis un balcon de palais","Pour héler un taxi","En train de couler au milieu du lac"]],
+["geste","Applaudir",["À la fin d'une pièce de théâtre","Comme un phoque au zoo","Pour réveiller quelqu'un","Ironiquement, au collègue en retard","Quand l'avion atterrit","Pour appeler un chien"]],
+["geste","Hausser les épaules",["Le prof demande la réponse et vous n'en savez rien","Le prof demande qui a fait ça","Après avoir perdu au loto","Devant la boîte de chocolats vide","Un serveur qui s'en fiche complètement","Face à un exercice de maths impossible"]],
+["geste","Pointer du doigt",["Dénoncer le coupable","Montrer une étoile filante","Diriger un orchestre","Un fan qui reconnaît une star","« Toi, viens danser ! »","Un explorateur qui aperçoit un lion"]],
+["geste","Se gratter la tête",["Devant un meuble en kit","Comme un singe","Quand on a des poux","En cherchant ses clés","Un détective qui réfléchit","En lisant une notice en japonais"]],
+["geste","Se cacher le visage",["Devant un film d'horreur","Quand ses parents dansent au mariage","Une star poursuivie par des photographes","En jouant à coucou-caché avec un bébé","Après avoir raté un penalty","Après un message envoyé à la mauvaise personne"]],
+["geste","Croiser les bras",["Un videur devant une boîte de nuit","Un enfant qui boude","Un génie qui exauce un vœu","Un prof qui attend le silence","Quand on a très froid","Un parent qui attend une explication"]],
+["geste","Tendre la main",["Pour serrer la main d'un ministre","Pour réclamer son argent de poche","Pour vérifier s'il pleut","Pour aider quelqu'un à se relever","Pour qu'on vous rende votre téléphone","Un chien qui donne la patte"]],
+["geste","Se frotter les mains",["Un méchant de dessin animé","Par −10 °C à l'arrêt de bus","Devant un plat délicieux","Avant un tour de magie","En se lavant les mains au bloc opératoire","Un vendeur qui voit arriver un touriste"]],
+["geste","Regarder sa montre",["En attendant quelqu'un très en retard","Un invité qui veut partir","Un agent secret qui lance le compte à rebours","Un arbitre","Un cours qui ne finit jamais","Un lapin terriblement pressé"]],
+["geste","Faire un clin d'œil",["Pour draguer","Complice, pendant un mensonge","Une poussière dans l'œil","À un enfant pendant un tour de magie","Un pirate","Tic nerveux en entretien d'embauche"]],
+["geste","Montrer ses muscles",["Un culturiste sur scène","Un enfant qui veut prouver qu'il est fort","Après avoir enfin ouvert un pot de cornichons","Un catcheur qui provoque son adversaire","Une affiche de propagande des années 40","Pour montrer une vaccination toute fraîche"]],
+["geste","Mettre la main sur le cœur",["Pendant un hymne national","En voyant un chiot","Pour jurer que c'est vrai","Après une énorme frayeur","Une déclaration d'amour théâtrale","Quand on a trop mangé et qu'on a des brûlures"]],
+["son","« Hmm… »",["En goûtant un plat délicieux","Un prof qui doute de votre excuse","Face à une question difficile","Quand on n'écoute pas vraiment","Un sommelier très sérieux","La bouche pleine, en voulant répondre"]],
+["son","« Ouh là là »",["En voyant le prix d'un loyer","En regardant quelqu'un chuter","Un garagiste qui ouvre votre capot","En voyant un chiot tout mignon","En ratant une marche","Devant sa coupe de cheveux ratée"]],
+["son","Siffler",["Pour appeler un chien","Un arbitre","Admiratif devant une voiture de luxe","Pour faire comme si de rien n'était","Une bouilloire","Pour arrêter un taxi"]],
+["son","Soupirer",["Le lundi matin","Amoureux devant une photo","Quand le wifi coupe","Soulagé·e après un examen","Un ado à qui l'on demande de ranger sa chambre","Devant un coucher de soleil"]],
+["son","Rire",["À une blague nulle du patron","Un méchant de film","Un bébé qu'on chatouille","Fou rire au pire moment possible","Rire nerveux pendant des turbulences","Une sorcière au-dessus de son chaudron"]],
+["son","« Aïe »",["En se cognant le petit orteil","En découvrant la facture","En regardant quelqu'un rater son créneau","Chez le dentiste","Une piqûre de moustique","En entendant une très mauvaise blague"]],
+["son","Tousser",["Pour interrompre quelqu'un","Après avoir avalé de travers","Pour couvrir un mot gênant","Pour prévenir discrètement un complice","Le héros mourant dans un film","Chez le médecin qui dit « toussez »"]],
+["son","« Wouah »",["Devant un feu d'artifice","En ouvrant un cadeau décevant (en faisant semblant)","En voyant la mer pour la première fois","Un loup qui hurle à la lune","Un ami arrive avec une coupe bizarre","Dans la grande descente du grand huit"]],
+["son","Bâiller",["Pendant un discours interminable","Un lion","Au réveil","Pour faire comprendre aux invités qu'il est tard","Parce que quelqu'un d'autre vient de bâiller","Pour se détendre avant un match"]],
+["son","« Pfff »",["Devant la file d'attente à la préfecture","Un ado qui doit faire ses devoirs","Pour gonfler un ballon","Dégonflé·e après une mauvaise nouvelle","Pour souffler les bougies","Méprisant·e face à une mauvaise excuse"]],
+["son","« Ah ! »",["En trouvant enfin la solution","Surpris·e par une souris","En découvrant ses cadeaux","Chez le médecin qui regarde la gorge","En se rappelant que le four est allumé","Un karatéka qui frappe"]],
+["son","Claquer la langue",["Pour faire avancer un cheval","Agacé·e par une remarque","Après avoir goûté un vin","Pour imiter le tic-tac d'une horloge","Désapprobateur devant une erreur","Pour presser quelqu'un qui traîne"]],
+["son","« Miam »",["Devant le buffet d'un mariage","Un bébé qui mange sa purée","Un ogre de conte","Ironiquement, devant la cantine","En regardant une vidéo de cuisine à minuit","Un critique gastronomique qui fait durer le suspense"]],
+["son","« Oh ! »",["Devant un bébé panda","En voyant quelqu'un trébucher","Quand on découvre le coupable","En recevant une demande en mariage","Quand quelqu'un dit un gros mot à table","En lâchant son téléphone"]]
+];
+const EXT={
+travail:[
+["mot","« D'accord »",["Au patron qui vous confie un dossier à 18 h 55","En visio, micro coupé, la bouche pleine","Au client qui change d'avis pour la cinquième fois","Au stagiaire qui vient d'avoir une idée géniale","En signant enfin votre augmentation","Quand la réunion aurait pu être un mail"]],
+["mot","« On en reparle »",["Pour enterrer poliment une idée nulle","Au collègue qui veut vous emprunter votre agrafeuse préférée","Au recruteur, après un entretien raté","Dans l'ascenseur, coincé·e avec le PDG","À la machine à café, devant un ragot croustillant","Un manager qui n'a aucune intention d'en reparler"]],
+["mot","« Bonne journée »",["À l'accueil, le premier jour","Au collègue qui part trois semaines en vacances","En partant à 16 h devant toute l'équipe","À la fin d'un mail passif-agressif","À la photocopieuse qui vient de se bloquer","Au client qui vient de vous hurler dessus"]],
+["mot","« Vous m'entendez ? »",["En visio, pour la dixième fois","Un formateur face à une salle endormie","Au collègue qui a son casque à fond","En plein open space bruyant","En présentation devant le comité de direction","À quelqu'un qui parle depuis dix minutes micro coupé"]],
+["mot","« C'est urgent »",["Le patron, pour un dossier qui attendra trois semaines","Quand l'imprimante prend feu","Au service informatique qui ne répond jamais","Pour commander les croissants de la réunion","Devant les toilettes déjà occupées","Un collègue un peu hypocondriaque"]],
+["mot","« Parfait »",["En recevant un retour plein de corrections","En découvrant son bureau à côté des toilettes","Quand le client valide enfin","En apprenant la réunion du lundi 8 h","Quand le tableur tombe juste au centime","À l'entretien annuel, quand on parle « axes d'amélioration »"]],
+["geste","Lever la main",["Pour poser une question quand la réunion déborde déjà","Pour dire « présent » en visio","Seul·e volontaire pour organiser le pot de départ","Pour saluer un collègue dont on a oublié le prénom","Pour couper quelqu'un parti dans un monologue","Pour avouer que c'est vous qui avez vidé la machine à café"]],
+["geste","Taper sur un clavier",["En écrivant un mail furieux qu'on n'enverra jamais","En faisant semblant de bosser quand le chef passe","Un pirate informatique de film","En prenant le compte rendu en direct","Tout doucement, en visio, pour ne pas être entendu·e","En finissant un dossier à 23 h 59"]],
+["geste","Serrer la main",["À votre futur patron, en entretien","À un client difficile, après la signature","À quelqu'un qui sort des toilettes sans s'être lavé les mains","À un concurrent après un pitch","Le DRH qui annonce une mauvaise nouvelle","Mollement, à quelqu'un qu'on n'aime pas"]],
+["geste","Regarder par-dessus son épaule",["Avant de lire un message perso","En filant discrètement à 17 h","Le collègue qui lit votre écran","Avant de prendre le dernier croissant","En cherchant le patron dans l'open space","Avant de lâcher un ragot"]],
+["geste","Hocher la tête",["En réunion, sans rien comprendre","Pendant le discours du PDG","Avec un casque sur les oreilles, sur un bon morceau","Au client qui raconte sa vie","Pour dire « vas-y » au collègue qui doit parler","En train de s'endormir sur sa chaise"]],
+["geste","S'étirer",["À 15 h, en pleine digestion","À la fin d'une très longue journée","Au milieu d'une visio interminable","Pour bien montrer qu'on a beaucoup travaillé","Un chat couché sur le clavier","Quand le patron annonce des heures sup'"]],
+["son","« Bon… »",["Pour lancer la réunion","Pour dire « on ne va pas y passer la nuit »","En ouvrant 347 mails au retour de vacances","Au téléphone avec un client interminable","Juste avant d'annoncer une mauvaise nouvelle","Pour s'éclipser du pot de départ"]],
+["son","Se racler la gorge",["Pour signaler au patron qu'on est là","Avant un grand discours","Pour faire taire l'open space","Pour couper un collègue qui monopolise la parole","En entrant dans une salle où l'on parlait de vous","Au téléphone, pour avoir l'air malade"]],
+["son","« Mmh mmh »",["Au téléphone, en lisant ses mails","Un manager qui écoute vos excuses","En prenant des notes pendant un brief","La bouche pleine, à un déjeuner d'affaires","Un psychologue du travail","Quand on n'a pas écouté la question"]],
+["son","« Ding ! »",["Un mail du patron un dimanche","La machine à café qui a fini","L'ascenseur qui arrive enfin","Une réponse positive à votre candidature","La messagerie qui sonne en pleine sieste","Le groupe des collègues, sans le chef"]],
+["son","« Ouf »",["La présentation est terminée","La visio se termine plus tôt que prévu","L'erreur n'était finalement pas la vôtre","Vendredi, 18 h","Le mail envoyé à la mauvaise personne a pu être rattrapé","Le chef est en congé toute la semaine"]],
+["son","Rire poliment",["À la blague du directeur","En visio, à une blague qu'on n'a pas entendue","Au client pas drôle du tout","Pendant le séminaire de cohésion d'équipe","Quand on vous félicite pour une idée volée","À l'anecdote racontée pour la cinquième fois"]]
+],
+famille:[
+["mot","« Coucou »",["À un bébé dans son berceau","En sortant de sa cachette","Un fantôme qui veut faire peur","À un copain tout au bout de la cour","À un poisson dans l'aquarium","Un robot qui vient de s'allumer"]],
+["mot","« Non ! »",["Quand on te propose des épinards","Un bébé qui ne veut pas dormir","Un super-héros qui arrête un méchant","Quand ta glace tombe par terre","Quand les vacances sont finies","Un roi très en colère"]],
+["mot","« Regarde ! »",["Tu fais du vélo sans les petites roues","Tu vois un arc-en-ciel","Tu montres ta dent qui vient de tomber","Un pirate qui voit l'île au trésor","Ton chien vient de faire une bêtise","Tu vois un énorme gâteau"]],
+["mot","« J'ai faim »",["Un ogre dans un conte","Un bébé oiseau dans son nid","En rentrant de l'école","Le loup devant la maison des trois petits cochons","Quand ça sent les crêpes","Un vampire devant une tomate"]],
+["mot","« Gagné ! »",["Tu arrives premier à la course","Un pirate qui trouve le trésor","Tu as trouvé tout le monde à cache-cache","Ton équipe gagne d'un seul point","Tu attrapes enfin un papillon","Un roi qui gagne une bataille de polochons"]],
+["mot","« Je m'ennuie »",["Un dimanche de pluie","Un dragon tout seul dans sa grotte","Dans la voiture, pendant un long trajet","Un astronaute tout seul sur la Lune","Dans la file d'attente du supermarché","Une princesse coincée dans sa tour"]],
+["mot","« Bonne nuit »",["À ton doudou","À ton poisson rouge","Un hibou qui part se promener","Un vampire qui va se coucher le matin","En chuchotant pour ne pas réveiller bébé","En camping dans le jardin"]],
+["mot","« Oh là là ! »",["Tu renverses ton jus de fruits","Tu vois de la neige en te réveillant","Le chat a fait tomber le vase","Ta tour de cubes est super haute","Le magicien fait disparaître un lapin","Tu vois ta chambre toute en désordre"]],
+["geste","Marcher",["Comme un astronaute sur la Lune","Comme un pingouin","Sur la pointe des pieds, sans faire de bruit","Comme un robot","Dans une grosse flaque de boue","Comme un roi très important"]],
+["geste","Faire coucou de la main",["À un avion dans le ciel","À un bateau de pirates","À papy, par la fenêtre du train","À la foule, comme une star","À un copain très loin","À un extraterrestre"]],
+["geste","Applaudir",["À la fin du spectacle de l'école","Comme un phoque au zoo","Quand on souffle les bougies","Quand ton équipe marque un but","Un bébé qui découvre ses mains","Pour faire partir un pigeon"]],
+["geste","Se gratter",["Comme un singe","Après une piqûre de moustique","Comme un ours contre un arbre","Avec un pull qui gratte","Un chien qui a des puces","En réfléchissant très fort à une devinette"]],
+["geste","Se boucher les oreilles",["Pendant un orage","Quand un bébé pleure très fort","Quand on te dit de ranger ta chambre","Pendant un feu d'artifice","Quand quelqu'un chante faux","Quand on va te raconter la fin du dessin animé"]],
+["geste","Montrer ses muscles",["Un super-héros","Avec un cartable énorme sur le dos","Un champion qui soulève des poids","Tu as ouvert le pot de confiture tout seul","Un gorille","Un pirate qui veut faire peur"]],
+["geste","Se cacher derrière ses mains",["À cache-cache","Devant un film qui fait un peu peur","Pour jouer à coucou avec un bébé","Quand on te fait un bisou tout baveux","Après une bêtise","Quand tout le monde te chante joyeux anniversaire"]],
+["geste","Sautiller",["Comme un kangourou","Comme un lapin","À la marelle","Quand tu as très envie d'aller aux toilettes","Quand il y a des frites à la cantine","Quand le sol est de la lave"]],
+["son","Rire",["Un bébé qu'on chatouille","Une sorcière","Le père Noël","Une hyène","Quand le chat glisse du canapé","Un méchant de dessin animé"]],
+["son","« Ouaf ! »",["Un tout petit chiot","Un gros chien de garde","Un chien qui veut jouer à la balle","Un chien qui a peur de l'orage","Un enfant déguisé en chien","Un chien qui voit le facteur"]],
+["son","Souffler",["Sur les bougies d'anniversaire","Le grand méchant loup sur la maison","Sur une soupe trop chaude","Sur un pissenlit","Pour gonfler un ballon","Le vent dans la tempête"]],
+["son","« Brrr »",["En sortant de la piscine","Un pingouin sur la banquise","Devant un fantôme","Dans la neige","En mangeant une glace trop vite","Un monstre qui veut faire peur"]],
+["son","« Hmm… »",["Devant un gâteau au chocolat","Pour trouver la réponse à une devinette","Un détective qui cherche un indice","Quand tu ne veux pas répondre","Un ours qui sent le miel","Quand la maîtresse pose une question difficile"]],
+["son","« Atchoum ! »",["Avec un gros rhume","Un éléphant","À cause d'une plume qui chatouille","Un géant","À cause du poivre","Un dragon qui éternue du feu"]],
+["son","Ronfler",["Papy devant la télé","Un ours qui hiberne","Un dragon endormi sur son trésor","Quand tu fais semblant de dormir","Un cochon","Un chat sur un coussin"]],
+["son","« Miaou »",["Un chat qui a faim","Un petit chaton","Un tigre","Un chat qui veut un câlin","Un chat fâché","Un chat qui veut sortir"]]
+],
+adulte:[
+["mot","« Salut toi »",["Drague lourde au comptoir","À son crush sur une appli de rencontre","Par texto, à son ex, à 3 h du matin","En se réveillant à côté d'un·e inconnu·e","À son reflet, après trois verres","Au videur qui vous a refusé hier"]],
+["mot","« Oh oui »",["Quand la pizza arrive à 2 h du matin","Dans un film un peu coquin","Au masseur qui trouve le bon point","Quand le barman offre la tournée","À la question « tu restes dormir ? »","À une proposition de karaoké, déjà éméché·e"]],
+["mot","« Doucement »",["Au barman qui sert un double","Sous la couette","À un ami qui enchaîne les shots","Chez le dentiste","Le lendemain de soirée, face à la lumière du jour","Au taxi qui prend les virages trop vite"]],
+["mot","« Tu dors ? »",["Par texto, à 2 h du matin","Au coloc qui vient de ramener quelqu'un","À son partenaire, après une soirée arrosée","Chuchoté dans une tente","À un ami endormi sur le canapé de la soirée","Juste avant de voler toute la couette"]],
+["mot","« Santé ! »",["Au premier verre de la soirée","Au dixième verre, en titubant","Les yeux dans les yeux avec quelqu'un qu'on drague","À un enterrement de vie de garçon","Dans un discours de mariage gênant","Le lendemain, avec un verre d'eau et un cachet"]],
+["mot","« C'était bien ? »",["Après une première nuit ensemble","À un ami qui revient d'un rendez-vous en ligne","En sortant d'un film nul","Au lendemain d'une soirée dont personne ne se souvient","Au partenaire qui fait la tête","À soi-même, dans le miroir"]],
+["geste","Se mordre la lèvre",["En voyant passer un serveur très séduisant","En attendant le résultat d'un test de grossesse","En regardant son crush danser","Pour ne pas rire à un enterrement de vie de jeune fille","En lisant un message coquin dans le métro","Devant un dessert au chocolat"]],
+["geste","Faire un clin d'œil appuyé",["Drague très lourde","Pour dire à un ami « je te raconterai »","Au barman, pour un verre gratuit","En quittant la soirée à deux","Après beaucoup trop de cafés","Un parrain de la mafia"]],
+["geste","Tituber",["En sortant de boîte","Sur des talons de 12 cm","Un marin sur un pont qui tangue","En descendant d'un manège","Un zombie","En rentrant à 6 h sans réveiller personne"]],
+["geste","S'éventer avec la main",["Devant un pompier très séduisant","En mangeant un piment","Sur une piste de danse bondée","Une diva capricieuse","Après un slow langoureux","Au sauna"]],
+["geste","Enlever sa veste lentement",["Un strip-teaseur","En arrivant dans une soirée surchauffée","Avant une bagarre de bar","Pour dévoiler sa nouvelle tenue","En rentrant chez soi, épuisé·e","Un mannequin sur un podium"]],
+["geste","Se tenir la tête à deux mains",["Lendemain de cuite","En relisant ses messages de la veille","En apprenant qu'on a appelé son ex hier soir","Devant l'addition","En regardant son compte en banque après le week-end","Quand un ami chante faux au karaoké"]],
+["son","Gémir",["De bonheur devant un plat","Sous un massage","Avec une énorme gueule de bois","Un fantôme","Le voisin, à travers le mur","En soulevant un carton trop lourd"]],
+["son","« Ooooh ! »",["En voyant quelqu'un embrasser son ex","Quand quelqu'un lâche un secret croustillant","En voyant arriver son crush sur son trente-et-un","En ratant son shot","Quand quelqu'un tombe sur la piste","Au strip-tease surprise d'un enterrement de vie de garçon"]],
+["son","Avoir le hoquet",["Bien éméché·e, à 3 h du matin","En essayant de dire « je t'aime »","Un bébé","En avouant un secret","Un pirate ivre","En plein rendez-vous galant"]],
+["son","Siffler d'admiration",["À quelqu'un qui sort de la salle de bain","Devant une voiture de luxe","Quand un ami revient de son rendez-vous avec un suçon","Devant une addition très salée","Quand les mariés s'embrassent","Un ouvrier de chantier, version cliché"]],
+["son","« Chhht ! »",["À un ami éméché qui parle trop fort dans l'escalier","En ramenant quelqu'un en douce chez ses parents","Au cinéma","Au coloc qui va tout raconter","Un serpent","Au lit, en entendant un bruit suspect"]],
+["son","« Aaah… »",["La première gorgée de bière","En s'écroulant dans son lit après la soirée","Une pub de gel douche très sensuelle","En se glissant dans un jacuzzi","Chez le dentiste","En enlevant enfin ses talons"]]
+]};
+for(const [p,cs] of Object.entries(EXT))for(const c of cs)CARDS.push([...c,p]);
+const PACKS=[{id:'classique',name:'Classique'},{id:'travail',name:'Travail'},{id:'famille',name:'Kids'},{id:'adulte',name:'+18'}];
+const packOf=c=>c[3]||'classique';
+const packName=id=>PACKS.find(p=>p.id===id)?.name||'';
+const packCount=id=>CARDS.filter(c=>packOf(c)===id).length;
+const TYPES={mot:"Un mot",geste:"Un geste",son:"Un son"};
+const IDX=CARDS.map((_,i)=>i);
+const deckFor=ps=>{const d=IDX.filter(i=>ps.includes(packOf(CARDS[i])));return d.length?shuffleD(d):shuffleD(IDX)};
+const $=s=>document.querySelector(s);
+const app=$('#app'),hud=$('#hud');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffleD=a=>shuffle(a);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const rid=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789';return [...rnd(n)].map(x=>a[x%a.length]).join('')};
+const code4=()=>{const c='bcdfghjklmnpqrstvz',v='aeiou',r=rnd(4);return c[r[0]%18]+v[r[1]%5]+c[r[2]%18]+v[r[3]%5]};
+const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g,'').trim().slice(0,16);
+const hashCode=()=>(location.hash.match(/^#([a-z]{4})$/)||[])[1]||'';
+
+const ME={pid:ls('sqt-pid')||rid(10),name:ls('sqt-name')||''};ls('sqt-pid',ME.pid);
+const loadPrefs=()=>{try{return JSON.parse(ls('sqt-prefs')||'null')}catch(e){return null}};
+const savePrefs=()=>ls('sqt-prefs',JSON.stringify({players:S.players,rounds:S.rounds,mode:S.vote,packs:S.packs}));
+
+let S,room=null,roomSt='wait',dealt='';
+const O={code:null,host:false,R:null,G:null,H:null,hostPid:null,myVote:null,shown:false,last:0,since:0,offs:[],beat:null,tick:null,lastJoin:0,fail:'',jc:'',conn:false};
+
+const fresh=()=>{const p=loadPrefs();return{mode:'menu',screen:'setup',players:p?.players||['Léa','Max','Inès','Tom'],rounds:p?.rounds||3,vote:p?.mode||'doigts',packs:p?.packs||['classique'],demo:!p,round:1,turn:0,deck:[],card:0,secret:0,shown:false,votes:{},vIdx:0,vOpen:false,found:[],score:0,max:0,stats:{},count:-1,code:null}};
+
+/* ---------- éléments communs ---------- */
+const HERO=`<section class="hero">
+    <div><h1 class="big">Le même mot, six intentions.</h1>
+    <p class="lead">Jouez une phrase, un geste ou un son dans une situation secrète. Vos amis doivent deviner laquelle, juste à votre façon de le faire.</p></div>
+    <svg viewBox="0 0 320 240" aria-hidden="true">
+      <ellipse cx="165" cy="222" rx="128" ry="12" fill="var(--line)" opacity=".18"/>
+      <g transform="rotate(-9 110 125)"><rect x="40" y="38" width="128" height="172" rx="18" fill="var(--card)" stroke="var(--line)" stroke-width="4"/><rect x="40" y="38" width="128" height="48" rx="18" fill="var(--red)" stroke="var(--line)" stroke-width="4"/><path d="M76 132c10-22 46-22 56 0" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M88 152c6-6 26-6 32 0" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round" opacity=".5"/><text x="104" y="70" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="20" fill="#fff">GESTE</text></g>
+      <g transform="rotate(7 210 120)"><rect x="140" y="30" width="128" height="172" rx="18" fill="var(--card)" stroke="var(--line)" stroke-width="4"/><rect x="140" y="30" width="128" height="48" rx="18" fill="var(--blue)" stroke="var(--line)" stroke-width="4"/><text x="204" y="62" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="20" fill="#fff">MOT</text><text x="204" y="136" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="28" fill="var(--line)">«&#8239;Oui&#8239;»</text><g fill="var(--line)"><rect x="166" y="158" width="76" height="6" rx="3" opacity=".25"/><rect x="176" y="172" width="56" height="6" rx="3" opacity=".25"/></g></g>
+      <g><circle cx="270" cy="200" r="30" fill="var(--ink)"/><text x="270" y="214" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="38" fill="var(--bg)">?</text></g>
+      <g fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round"><path d="M24 70q-12 14 0 28"/><path d="M12 60q-20 24 0 48"/></g>
+    </svg>
+  </section>`;
+const RULES=`<div class="panel" style="margin-top:22px">
+    <h3>Comment on joue</h3>
+    <ol class="rules">
+      <li>Une carte s'affiche : un mot, un geste ou un son, et six situations numérotées que tout le monde voit.</li>
+      <li>Le joueur actif découvre seul son numéro secret, de 1 à 6.</li>
+      <li>Il joue la carte comme dans sa situation : uniquement ce mot, ce geste ou ce son, mais avec le ton, l'expression et l'attitude qui vont avec.</li>
+      <li>Les autres votent sans se concerter. Chaque bonne réponse rapporte 1 point à l'équipe.</li>
+      <li>L'équipe gagne si elle marque au moins la moitié des points possibles.</li>
+    </ol>
+  </div>`;
+
+const cardHTML=(ci,key,opts={})=>{const [t,p,sits]=CARDS[ci];const anim=key!==dealt;dealt=key;return`<article class="card" style="${anim?'':'animation:none'}">
+  <div class="card-head"><div class="row" style="gap:6px"><span class="tag ${t}">${TYPES[t]}</span>${CARDS[ci][3]?`<span class="tag pk">${packName(CARDS[ci][3])}</span>`:''}</div><div class="prompt">${esc(p)}</div></div>
+  <ol class="sits">${sits.map((s,i)=>{const n=i+1,on=opts.hl===n,dim=opts.hl&&!on;const vs=opts.votes?Object.entries(opts.votes).filter(([,v])=>v===n).map(([k])=>`<span>${esc(k)}</span>`).join(''):'';return`<li class="${on?'on':''} ${dim?'dim':''}"><span class="num">${n}</span><span>${esc(s)}${vs?`<span class="voters">${vs}</span>`:''}</span></li>`}).join('')}</ol>
+</article>`};
+const what=ci=>({mot:'ce mot',geste:'ce geste',son:'ce son'})[CARDS[ci][0]];
+
+function results(score,max,rows){
+  const pct=max?Math.round(score/max*100):0,win=score*2>=max&&max>0;
+  const st=r=>r.s||{f:0,g:0,v:0,a:0};
+  const fmax=Math.max(1,...rows.map(r=>st(r).v)),gmax=Math.max(1,...rows.map(r=>st(r).g));
+  return`<div class="panel verdict">
+    <h2 class="big">${win?'Victoire de l\'équipe !':'Raté, de peu ?'}</h2>
+    <p class="lead" style="margin:0 auto">${score} points sur ${max} possibles (${pct} %). Il en fallait ${Math.ceil(max/2)}.</p>
+    <div class="meter" role="img" aria-label="${pct} % des points, objectif 50 %"><i style="width:${pct}%"></i><b></b></div>
+    <span class="muted">Le trait rouge marque l'objectif : la moitié des points.</span>
+  </div>
+  <div class="panel"><h3>Les meilleures oreilles</h3><div class="bars">${rows.slice().sort((a,b)=>st(b).f-st(a).f).map(r=>`<div class="bar"><span>${esc(r.n)}</span><div><i style="width:${st(r).f/fmax*100}%"></i></div><span>${st(r).f}/${st(r).v}</span></div>`).join('')}</div></div>
+  <div class="panel"><h3>Les meilleurs acteurs</h3><div class="bars">${rows.slice().sort((a,b)=>st(b).g-st(a).g).map(r=>`<div class="bar acteur"><span>${esc(r.n)}</span><div><i style="width:${st(r).g/gmax*100}%"></i></div><span>${st(r).g} pt${st(r).g>1?'s':''}</span></div>`).join('')}</div><p class="muted" style="margin:10px 0 0">Points marqués grâce aux scènes de chacun.</p></div>`;
+}
+
+const packsHTML=(sel,attr)=>`<div class="opt"><label>Paquets de cartes</label><div class="packs">${PACKS.map(p=>`<button data-${attr}="${p.id}" aria-pressed="${sel.includes(p.id)}">${p.name}<small>${packCount(p.id)} cartes</small></button>`).join('')}</div><span class="muted">${sel.includes('adulte')?'Le paquet +18 est réservé aux adultes : alcool, drague et sous-entendus.':sel.includes('famille')&&sel.length>1?'Avec des enfants, gardez seulement le paquet Kids : les autres contiennent des situations d\'adultes.':sel.includes('famille')?'Paquet pensé pour jouer avec des enfants, dès qu\'ils savent lire.':'Mélangez plusieurs paquets si vous voulez.'}</span></div>`;
+const togglePack=(arr,id)=>{const i=arr.indexOf(id);if(i<0)arr.push(id);else if(arr.length>1)arr.splice(i,1);return arr};
+
+/* ---------- menu ---------- */
+function menu(){
+  const off=roomSt!=='ok';
+  const msg=O.fail?`<p class="note" style="color:var(--red);font-weight:700">${esc(O.fail)}</p>`:roomSt==='wait'?'<p class="note">Connexion au mode en ligne…</p>':roomSt==='none'?`<p class="note">${esc(roomMsg||'Le mode en ligne n\'est pas disponible.')}</p>`:'';
+  return HERO+`<div class="choice">
+  <div class="panel">
+    <h3>Chacun son téléphone</h3>
+    <p class="muted" style="margin:-4px 0 12px">Créez une partie : vos amis ouvrent cette page et la rejoignent avec le code.</p>
+    <div class="opt"><label for="myname">Votre prénom</label><input id="myname" class="field" maxlength="16" value="${esc(ME.name)}" placeholder="Ex. Léa" autocomplete="nickname"></div>
+    <button class="btn wide blue" id="create" ${off?'disabled':''}>Créer une partie</button>
+    <form class="add" id="joinf" style="margin-top:12px"><input id="jcode" class="code" maxlength="4" placeholder="Code" value="${esc(O.jc||hashCode())}" autocomplete="off" autocapitalize="characters" aria-label="Code de la partie"><button class="btn alt" ${off?'disabled':''}>Rejoindre</button></form>
+    ${msg}
+  </div>
+  <div class="panel">
+    <h3>Un seul téléphone</h3>
+    <p class="muted" style="margin:-4px 0 12px">On se passe le téléphone. Pratique si tout le monde n'a pas accès à cette page.</p>
+    <button class="btn wide alt" id="tolocal">Jouer sur un seul téléphone</button>
+  </div>
+  </div>`+RULES;
+}
+
+/* ---------- mode un seul téléphone ---------- */
+const actor=()=>S.players[S.turn];
+const lvoters=()=>S.players.filter((_,i)=>i!==S.turn);
+const lkey=()=>'L'+S.round+'-'+S.turn+'-'+S.card;
+const isLast=()=>S.turn===S.players.length-1&&S.round===S.rounds;
+function drawLocal(){if(!S.deck.length)S.deck=deckFor(S.packs);S.card=S.deck.pop()}
+function go(screen){S.screen=screen;render();window.scrollTo({top:0})}
+
+const V={
+setup(){
+  const n=S.players.length;
+  return`<button class="back" id="tomenu">← Retour</button>
+  <h2 class="big">Un seul téléphone</h2>
+  <div class="panel">
+    <h3>Joueurs <span class="muted">(${n}, de 2 à 8)</span></h3>
+    ${S.demo?'<p class="muted" style="margin:-4px 0 10px">Prénoms d\'exemple : remplacez-les par les vôtres.</p>':''}
+    <div class="plist">${S.players.map((p,i)=>`<span class="chip">${esc(p)}<button data-rm="${i}" aria-label="Retirer ${esc(p)}">×</button></span>`).join('')}</div>
+    <form class="add" id="addf"><input id="pname" maxlength="16" placeholder="Ajouter un prénom" autocomplete="off" ${n>=8?'disabled':''}><button class="btn alt" ${n>=8?'disabled':''}>Ajouter</button></form>
+  </div>
+  <div class="panel">
+    ${packsHTML(S.packs,'pack')}
+    <div class="opt"><label>Nombre de tours</label><div class="seg">${[1,2,3,4,5].map(r=>`<button data-rounds="${r}" aria-pressed="${S.rounds===r}">${r}</button>`).join('')}</div><span class="muted">À chaque tour, chaque joueur joue une scène.</span></div>
+    <div class="opt" style="margin:0"><label>Comment voter ?</label><div class="seg"><button data-mode="doigts" aria-pressed="${S.vote==='doigts'}">Avec les doigts</button><button data-mode="tel" aria-pressed="${S.vote==='tel'}">En se passant le téléphone</button></div>
+    <span class="muted">${S.vote==='doigts'?'Tout le monde montre son numéro avec les doigts au même moment, puis on coche qui a trouvé.':'Chacun tape son vote en secret sur le téléphone ; les points se comptent tout seuls.'}</span></div>
+  </div>
+  <button class="btn wide blue" id="start" ${n<2?'disabled':''}>Lancer la partie</button>`;
+},
+card(){
+  return`<div class="who"><b>Au tour de ${esc(actor())}</b></div>
+  <p class="lead">Lisez la carte ensemble. Quand tout le monde a parcouru les six situations, passez le téléphone à ${esc(actor())}.</p>
+  ${cardHTML(S.card,lkey())}
+  <div class="row"><button class="btn alt" id="skip">Autre carte</button><button class="btn blue" id="tosecret">${esc(actor())} tire son numéro</button></div>`;
+},
+secret(){
+  const sits=CARDS[S.card][2];
+  return`<div class="panel secret">
+    <span class="eye">Seul·e ${esc(actor())} regarde l'écran</span>
+    <button class="bignum ${S.shown?'':'hid'}" id="peek" aria-label="${S.shown?'Cacher':'Afficher'} le numéro secret">${S.shown?S.secret:''}</button>
+    <div class="bigsit">${S.shown?esc(sits[S.secret-1]):'Touchez la carte pour découvrir votre situation.'}</div>
+  </div>
+  <button class="btn wide" id="toact" ${S.shown?'':'disabled'}>C'est mémorisé, je cache et je joue</button>`;
+},
+act(){
+  return`<div class="who"><b>${esc(actor())} joue la scène</b></div>
+  <p class="lead">Seulement ${what(S.card)}, avec le ton, la tête et l'attitude de la situation. ${esc(actor())} peut recommencer une fois si on le demande.</p>
+  ${cardHTML(S.card,lkey())}
+  <button class="btn wide blue" id="tovote">Passer au vote</button>`;
+},
+fingers(){
+  return`<div class="who"><b>Votez sans vous concerter</b></div>
+  <p class="lead">Choisissez votre numéro dans votre tête. Au top, tout le monde le montre avec les doigts en même temps.</p>
+  <div class="count" id="count">${S.count>0?S.count:S.count===0?'Top !':'1–6'}</div>
+  <div class="row"><button class="btn alt" id="go321">Lancer 3, 2, 1</button><button class="btn blue" id="toreveal">Révéler le numéro</button></div>`;
+},
+phone(){
+  const vs=lvoters(),v=vs[S.vIdx];
+  if(!S.vOpen)return`<div class="panel secret"><span class="eye">Vote ${S.vIdx+1} sur ${vs.length}</span><h2 class="big">Passez le téléphone à ${esc(v)}</h2><p class="muted">Les autres ne regardent pas.</p></div><button class="btn wide blue" id="iam">Je suis ${esc(v)}</button>`;
+  return`<div class="who"><b>${esc(v)}, quelle situation ?</b></div>
+  ${cardHTML(S.card,lkey())}
+  <div class="pad">${[1,2,3,4,5,6].map(n=>`<button data-vote="${n}" aria-label="Voter ${n}">${n}</button>`).join('')}</div>`;
+},
+reveal(){
+  const tel=S.vote==='tel',vs=lvoters();
+  const good=tel?vs.filter(v=>S.votes[v]===S.secret):S.found;
+  return`<div class="who"><b>C'était le ${S.secret} !</b></div>
+  ${cardHTML(S.card,lkey(),{hl:S.secret,votes:tel?S.votes:null})}
+  ${tel?`<div class="panel"><div class="gain">+${good.length}</div><p class="muted center" style="margin:6px 0 0">${good.length?esc(good.join(', '))+(good.length>1?' ont trouvé.':' a trouvé.'):'Personne n\'a trouvé cette fois.'}</p></div>`
+  :`<div class="panel"><h3>Qui a trouvé ?</h3><div class="tick">${vs.map(v=>`<button data-found="${esc(v)}" aria-pressed="${S.found.includes(v)}">${esc(v)}</button>`).join('')}</div><p class="muted" style="margin:10px 0 0">+${good.length} point${good.length>1?'s':''} pour l'équipe</p></div>`}
+  <button class="btn wide blue" id="next">${isLast()?'Voir le résultat':'Scène suivante'}</button>`;
+},
+end(){
+  return results(S.score,S.max,S.players.map(n=>({n,s:S.stats[n]})))+`<div class="row"><button class="btn alt" id="lhome">Changer les joueurs</button><button class="btn blue" id="again">Rejouer</button></div>`;
+}
+};
+
+function startLocal(){
+  Object.assign(S,{round:1,turn:0,score:0,max:0,stats:{},deck:deckFor(S.packs),demo:false});
+  S.players.forEach(p=>S.stats[p]={f:0,g:0,v:0,a:0});
+  savePrefs();newTurn();
+}
+function newTurn(){drawLocal();Object.assign(S,{secret:1+Math.floor(Math.random()*6),shown:false,votes:{},vIdx:0,vOpen:false,found:[],count:-1});go('card')}
+function commitLocal(){
+  const vs=lvoters(),a=actor();
+  const good=S.vote==='tel'?vs.filter(v=>S.votes[v]===S.secret):S.found.slice();
+  S.score+=good.length;S.max+=vs.length;
+  vs.forEach(v=>{S.stats[v].v++;if(good.includes(v))S.stats[v].f++});
+  S.stats[a].g+=good.length;S.stats[a].a++;
+  if(isLast())return go('end');
+  if(S.turn===S.players.length-1){S.turn=0;S.round++}else S.turn++;
+  newTurn();
+}
+
+/* ---------- mode en ligne : réseau ---------- */
+const isHostOf=c=>{try{return JSON.parse(ls('sqt-host-'+c)||'null')?.G?.hostPid===ME.pid}catch(e){return false}};
+const G=()=>O.G;
+const oActor=()=>O.G.order[O.G.turn];
+const oVoters=()=>O.G.order.filter(p=>p!==oActor());
+const stOf=p=>O.G.stats[p]??={f:0,g:0,v:0,a:0};
+const SEC={};
+function mySecret(){const k='sqt-s-'+O.code+'-'+O.G.k;let s=SEC[k]||+ls(k);if(!(s>=1&&s<=6)){s=1+rnd(1)[0]%6;ls(k,String(s))}SEC[k]=s;return s}
+
+async function enter(code,asHost){
+  if(!room){O.fail='Le mode en ligne n\'est pas disponible pour le moment.';return render()}
+  O.fail='';
+  let R;
+  try{R=await room.join('sqt-'+code)}catch(e){O.fail='Connexion impossible pour le moment (réseau ?). Réessayez dans un instant.';return render()}
+  Object.assign(O,{code,host:asHost,R,G:null,H:null,hostPid:null,myVote:null,shown:false,last:0,since:Date.now(),lastJoin:0});
+  S.mode='online';S.code=code;
+  try{location.hash=code}catch(e){}
+  O.offs=[R.on('state',onState),R.on('act',onAct),R.onPeers(onPeers),R.onConnection(c=>{O.conn=c;if(c&&!O.host)sendJoin(true);head()})];
+  if(asHost){
+    let sv=null;try{sv=JSON.parse(ls('sqt-host-'+code)||'null')}catch(e){}
+    if(sv?.G?.hostPid===ME.pid){O.G=sv.G;O.H={votes:sv.H?.votes||{},deck:sv.H?.deck||[],peers:{}}}
+    else{O.G={v:0,code,hostPid:ME.pid,phase:'lobby',rounds:3,packs:['classique'],players:{},order:[],round:1,turn:0,card:0,k:0,voted:{},votes:null,secret:null,found:null,score:0,max:0,stats:{}};O.H={votes:{},deck:[],peers:{}}}
+    O.G.packs=O.G.packs||['classique'];O.G.players[ME.pid]=uniq(ME.name,ME.pid);
+    O.beat=setInterval(()=>{emitState();if(O.G.phase==='wait')render()},3000);
+    push();
+  }else{
+    O.tick=setInterval(()=>{if(!O.G){sendJoin(true);render()}else head()},4000);
+    sendJoin(true);render();
+  }
+  window.scrollTo({top:0});
+}
+function leaveGame(){
+  clearInterval(O.beat);clearInterval(O.tick);
+  O.offs.forEach(f=>{try{f()}catch(e){}});
+  if(O.R){if(!O.host)O.R.emit('act',{t:'leave'}).catch(()=>{});O.R.leave().catch(()=>{})}
+  if(O.host)ls('sqt-host-'+O.code,null);
+  Object.assign(O,{code:null,host:false,R:null,G:null,H:null,hostPid:null,offs:[],jc:''});
+  S.mode='menu';S.code=null;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){try{location.hash=''}catch(_){}}
+  render();
+}
+function sendJoin(force){
+  if(!O.R||(!force&&Date.now()-O.lastJoin<1000))return;
+  O.lastJoin=Date.now();
+  O.R.emit('act',{t:'join',pid:ME.pid,name:ME.name}).catch(()=>{});
+}
+function oAct(a){
+  a.k=O.G?.k;
+  if(O.host)handle(ME.pid,a);else O.R?.emit('act',a).catch(()=>{});
+}
+function emitState(){if(O.host&&O.R)O.R.emit('state',O.G).catch(()=>{})}
+function push(){
+  O.G.v++;
+  ls('sqt-host-'+O.code,JSON.stringify({G:O.G,H:{votes:O.H.votes,deck:O.H.deck}}));
+  emitState();render();
+}
+
+function onState(m){
+  if(O.host)return;
+  const g=m.data;
+  if(!g||typeof g!=='object'||g.code!==O.code||typeof g.players!=='object'||!Array.isArray(g.order))return;
+  if(O.hostPid&&g.hostPid!==O.hostPid)return;
+  O.hostPid=g.hostPid;O.last=Date.now();
+  const same=O.G&&O.G.v===g.v;
+  if(!same){
+    if(O.G?.k!==g.k){O.myVote=null;O.shown=false}
+    O.G=g;
+    if(!g.players[ME.pid]&&g.phase==='lobby')sendJoin();
+  }
+  if(g.phase==='wait'&&g.order[g.turn]===ME.pid)O.R.emit('act',{t:'secret',n:mySecret(),k:g.k}).catch(()=>{});
+  if(!same)render();else head();
+}
+function onPeers(ch){
+  if(O.host){
+    let dirty=false;
+    for(const p of ch.left){const pid=O.H.peers[p.peer];delete O.H.peers[p.peer];
+      if(pid&&O.G.phase==='lobby'&&pid!==ME.pid&&!Object.values(O.H.peers).includes(pid)){delete O.G.players[pid];dirty=true}}
+    if(dirty)push();else if(ch.joined.some(p=>!p.isMe))emitState();
+  }else if(ch.joined.some(p=>!p.isMe))sendJoin();
+}
+function uniq(name,pid){
+  name=clean(name)||'Joueur';const taken=Object.entries(O.G.players).filter(([p])=>p!==pid).map(([,n])=>n);
+  let n=name,k=2;while(taken.includes(n))n=name+' '+k++;return n;
+}
+function onAct(m){
+  if(!O.host||m.sameTab)return;
+  const a=m.data;if(!a||typeof a!=='object')return;
+  const g=O.G;
+  if(a.t==='join'){
+    const pid=String(a.pid||'').replace(/[^a-z0-9]/g,'').slice(0,16);
+    if(!pid||pid===ME.pid)return;
+    O.H.peers[m.peer]=pid;
+    if(g.players[pid]){const n=uniq(a.name,pid);if(n!==g.players[pid]){g.players[pid]=n;push()}else emitState();return}
+    if(g.phase!=='lobby'||Object.keys(g.players).length<8){g.players[pid]=uniq(a.name,pid);push()}else emitState();
+    return;
+  }
+  const pid=O.H.peers[m.peer];if(pid)handle(pid,a);
+}
+function draw(){if(!O.H.deck.length)O.H.deck=deckFor(O.G.packs||['classique']);return O.H.deck.pop()}
+function newScene(){const g=O.G;g.card=draw();g.k++;g.voted={};O.H.votes={};g.secret=null;g.votes=null;g.found=null;g.phase='play'}
+function toWait(){const g=O.G;g.phase='wait';if(oActor()===ME.pid)return reveal(mySecret());push()}
+function reveal(n){
+  const g=O.G,vs=oVoters(),good=vs.filter(p=>O.H.votes[p]===n);
+  g.secret=n;g.votes={...O.H.votes};g.found=good;g.score+=good.length;g.max+=vs.length;
+  vs.forEach(p=>{stOf(p).v++;if(good.includes(p))stOf(p).f++});
+  stOf(oActor()).g+=good.length;stOf(oActor()).a++;
+  g.phase='reveal';push();
+}
+function advance(){
+  const g=O.G;
+  if(g.turn===g.order.length-1&&g.round===g.rounds){g.phase='end';return push()}
+  if(g.turn===g.order.length-1){g.turn=0;g.round++}else g.turn++;
+  newScene();push();
+}
+function handle(pid,a){
+  const g=O.G,act=g.order[g.turn];
+  switch(a.t){
+    case'leave':if(g.phase==='lobby'&&pid!==ME.pid&&g.players[pid]){delete g.players[pid];push()}return;
+    case'vote':{const n=+a.n;if(g.phase!=='play'||a.k!==g.k||pid===act||!g.order.includes(pid)||!(n>=1&&n<=6))return;
+      O.H.votes[pid]=n;g.voted[pid]=1;if(oVoters().every(p=>g.voted[p]))return toWait();return push()}
+    case'secret':{const n=+a.n;if(g.phase!=='wait'||a.k!==g.k||pid!==act||!(n>=1&&n<=6))return;return reveal(n)}
+    case'skip':if(g.phase!=='play'||a.k!==g.k||pid!==act||Object.keys(g.voted).length)return;g.card=draw();g.k++;return push();
+    case'next':if(g.phase!=='reveal'||a.k!==g.k||(pid!==act&&pid!==ME.pid))return;return advance();
+  }
+}
+function hStart(){
+  const g=O.G;g.order=Object.keys(g.players).slice(0,8);if(g.order.length<2)return;
+  Object.assign(g,{round:1,turn:0,score:0,max:0,stats:{}});O.H.deck=deckFor(g.packs||['classique']);newScene();push();
+}
+
+/* ---------- mode en ligne : écrans ---------- */
+function online(){
+  const g=O.G;
+  if(!g){const long=Date.now()-O.since>9000;return`<div class="panel secret"><span class="eye">Partie ${esc(O.code.toUpperCase())}</span><h2 class="big">Connexion…</h2><p class="muted">${long?'Toujours rien ? Vérifiez le code, et que la personne qui a créé la partie a bien cette page ouverte.':'On cherche la partie.'}</p></div><button class="btn wide alt" id="oquit">Annuler</button>`}
+  const me=ME.pid,nm=p=>esc(g.players[p]||'Joueur'),act=g.order[g.turn],key='O'+g.k;
+  const status=()=>`<div class="status">${oVoters().map(p=>`<span class="st ${g.voted[p]?'ok':''}">${nm(p)}${g.voted[p]?' a voté':''}</span>`).join('')}</div>`;
+  switch(g.phase){
+  case'lobby':{const ps=Object.keys(g.players),n=ps.length;return`<div class="panel codebox"><span class="muted">Code de la partie</span><div class="code">${esc(O.code.toUpperCase())}</div><p class="muted" style="margin:0 0 12px">Vos amis ouvrent l'appli, touchent « Rejoindre » et tapent ce code. Ou envoyez-leur le lien :</p><button class="btn alt wide" id="invite">Inviter avec un lien</button></div>
+    <div class="panel"><h3>Joueurs <span class="muted">(${n}/8)</span></h3><div class="plist">${ps.map(p=>`<span class="chip" style="${O.host&&p!==me?'':'padding-right:14px'}">${nm(p)}${p===me?' (vous)':''}${p===g.hostPid?' · hôte':''}${O.host&&p!==me?`<button data-kick="${esc(p)}" aria-label="Retirer ${nm(p)}">×</button>`:''}</span>`).join('')}</div>
+    ${g.players[me]?'':`<p class="muted">${n>=8?'La partie est complète.':'Entrée dans la partie…'}</p>`}${n<2?'<p class="muted" style="margin:0">Il faut au moins 2 joueurs.</p>':''}</div>
+    ${O.host?`<div class="panel">${packsHTML(g.packs||['classique'],'opack')}<div class="opt" style="margin:0"><label>Nombre de tours</label><div class="seg">${[1,2,3,4,5].map(r=>`<button data-orounds="${r}" aria-pressed="${g.rounds===r}">${r}</button>`).join('')}</div><span class="muted">À chaque tour, chaque joueur joue une scène.</span></div></div>
+    <button class="btn wide blue" id="hstart" ${n<2?'disabled':''}>Lancer la partie</button>`:`<p class="lead center">Paquets : ${esc((g.packs||['classique']).map(packName).join(', '))}<br>En attente du lancement par l'hôte…</p>`}`}
+  case'play':{
+    const voted=Object.keys(g.voted).length,force=O.host&&voted>0?`<button class="btn wide alt" id="hforce" style="margin-top:12px">Révéler sans attendre les autres</button>`:'';
+    if(act===me){const s=mySecret(),sit=CARDS[g.card][2][s-1];return`<div class="who"><b>À vous de jouer !</b></div>
+      <div class="mine"><button class="bignum ${O.shown?'':'hid'}" id="opeek" aria-label="${O.shown?'Cacher':'Afficher'} le numéro secret">${O.shown?s:''}</button><p>${O.shown?esc(sit):'Cachez votre écran, touchez la carte pour voir votre numéro secret.'}</p></div>
+      <p class="lead">Puis jouez la scène avec seulement ${what(g.card)}. Les autres votent sur leur téléphone.</p>
+      ${cardHTML(g.card,key,{hl:O.shown?s:0})}${status()}
+      ${voted?'':'<button class="btn wide alt" id="oskip">Autre carte</button>'}${force}`}
+    if(g.order.includes(me))return`<div class="who"><b>${nm(act)} joue la scène</b></div>
+      <p class="lead">Quelle situation ${nm(act)} interprète-t-il ou elle ? Vous pouvez changer d'avis tant que tout le monde n'a pas voté.</p>
+      ${cardHTML(g.card,key)}
+      <div class="pad" style="margin-bottom:16px">${[1,2,3,4,5,6].map(n=>`<button data-ovote="${n}" aria-pressed="${O.myVote===n}" aria-label="Voter ${n}" style="${O.myVote===n?'background:var(--blue);color:#fff':''}">${n}</button>`).join('')}</div>
+      ${status()}${force}`;
+    return`<div class="who"><b>${nm(act)} joue la scène</b></div><p class="lead">Vous regardez cette partie ; vous jouerez à la prochaine.</p>${cardHTML(g.card,key)}${status()}${force}`;
+  }
+  case'wait':return`<div class="panel secret"><h2 class="big">Tout le monde a voté !</h2><p class="muted">On attend le numéro secret de ${nm(act)}…</p></div>${O.host?'<button class="btn wide alt" id="hskip">Passer cette scène (sans points)</button><p class="note">Si le téléphone de '+nm(act)+' ne répond plus.</p>':''}`;
+  case'reveal':{
+    const votes={};for(const [p,n] of Object.entries(g.votes||{}))votes[g.players[p]||'Joueur']=n;
+    const f=(g.found||[]).map(p=>g.players[p]||'Joueur'),last=g.turn===g.order.length-1&&g.round===g.rounds;
+    return`<div class="who"><b>C'était le ${g.secret} !</b></div>
+    ${cardHTML(g.card,key,{hl:g.secret,votes})}
+    <div class="panel"><div class="gain">+${f.length}</div><p class="muted center" style="margin:6px 0 0">${f.length?esc(f.join(', '))+(f.length>1?' ont trouvé.':' a trouvé.'):'Personne n\'a trouvé cette fois.'}</p></div>
+    ${act===me||O.host?`<button class="btn wide blue" id="onext">${last?'Voir le résultat':'Scène suivante'}</button>`:`<p class="lead center">${nm(act)} lance la suite.</p>`}`}
+  case'end':return results(g.score,g.max,g.order.map(p=>({n:g.players[p]||'Joueur',s:g.stats[p]})))+(O.host?'<div class="row"><button class="btn alt" id="oquit">Terminer</button><button class="btn blue" id="hagain">Rejouer avec les mêmes</button></div>':'<p class="lead center">L\'hôte peut relancer une partie.</p><button class="btn wide alt" id="oquit">Quitter</button>');
+  }
+  return'';
+}
+
+/* ---------- rendu ---------- */
+function head(){
+  if(S.mode==='menu'||(S.mode==='local'&&S.screen==='setup')){hud.innerHTML='';return}
+  const quit='<button class="icon" id="quit" aria-label="Quitter la partie">✕</button>';
+  if(S.mode==='local'){hud.innerHTML=`<span class="pill">Tour ${S.round}/${S.rounds}</span><span class="pill">${S.score} pt${S.score>1?'s':''}</span>`+quit;return}
+  const g=O.G,stale=!O.host&&g&&Date.now()-O.last>12000;
+  hud.innerHTML=`<span class="pill">${esc((O.code||'').toUpperCase())}</span>`+(g&&g.phase!=='lobby'?`<span class="pill">Tour ${g.round}/${g.rounds}</span><span class="pill">${g.score} pt${g.score>1?'s':''}</span>`:'')+(stale?'<span class="pill bad">Hôte injoignable</span>':'')+quit;
+}
+function render(){
+  head();
+  app.innerHTML=S.mode==='menu'?menu():S.mode==='online'?online():V[S.screen]();
+  snap();
+}
+
+/* ---------- interactions ---------- */
+let timer=null;
+app.addEventListener('input',e=>{
+  if(e.target.id==='myname'){ME.name=clean(e.target.value);ls('sqt-name',ME.name)}
+  if(e.target.id==='jcode')O.jc=e.target.value.toLowerCase().replace(/[^a-z]/g,'');
+});
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const d=b.dataset;
+  if(d.rm!=null){S.players.splice(+d.rm,1);S.demo=false;savePrefs();return render()}
+  if(d.rounds){S.rounds=+d.rounds;savePrefs();return render()}
+  if(d.mode){S.vote=d.mode;savePrefs();return render()}
+  if(d.vote){const v=lvoters()[S.vIdx];S.votes[v]=+d.vote;S.vOpen=false;S.vIdx++;if(S.vIdx>=lvoters().length)return go('reveal');return render()}
+  if(d.found!=null){const i=S.found.indexOf(d.found);i<0?S.found.push(d.found):S.found.splice(i,1);return render()}
+  if(d.ovote){O.myVote=+d.ovote;oAct({t:'vote',n:O.myVote});return render()}
+  if(d.pack){togglePack(S.packs,d.pack);savePrefs();return render()}
+  if(d.opack&&O.host){O.G.packs=togglePack(O.G.packs||['classique'],d.opack);return push()}
+  if(d.orounds&&O.host){O.G.rounds=+d.orounds;return push()}
+  if(d.kick&&O.host){delete O.G.players[d.kick];return push()}
+  switch(b.id){
+    case'create':case'tolocal':break;
+    case'start':return startLocal();
+    case'skip':drawLocal();return render();
+    case'tosecret':return go('secret');
+    case'peek':S.shown=!S.shown;return render();
+    case'toact':S.shown=false;return go('act');
+    case'tovote':S.count=-1;return go(S.vote==='tel'?'phone':'fingers');
+    case'iam':S.vOpen=true;return render();
+    case'go321':clearInterval(timer);S.count=3;render();timer=setInterval(()=>{S.count--;const c=$('#count');if(c)c.textContent=S.count>0?S.count:'Top !';if(S.count<=0)clearInterval(timer)},800);return;
+    case'toreveal':clearInterval(timer);return go('reveal');
+    case'next':return commitLocal();
+    case'again':return startLocal();
+    case'lhome':return go('setup');
+    case'tomenu':S.mode='menu';return render();
+    case'opeek':O.shown=!O.shown;return render();
+    case'oskip':return oAct({t:'skip'});
+    case'onext':return oAct({t:'next'});
+    case'hforce':if(O.host&&O.G.phase==='play')toWait();return;
+    case'hskip':if(O.host&&O.G.phase==='wait')advance();return;
+    case'hstart':if(O.host)hStart();return;
+    case'hagain':if(O.host){O.G.phase='lobby';push()}return;
+    case'oquit':return leaveGame();
+    case'invite':{const url=location.origin+location.pathname+'#'+O.code,txt='Rejoins ma partie de Sur quel ton ? Code '+O.code.toUpperCase();
+      if(navigator.share){navigator.share({title:'Sur quel ton ?',text:txt,url}).catch(()=>{})}
+      else navigator.clipboard?.writeText(url).then(()=>{b.textContent='Lien copié !';setTimeout(()=>{if(b.isConnected)b.textContent='Inviter avec un lien'},2000)}).catch(()=>{b.textContent=url});
+      return}
+  }
+  if(b.id==='tolocal'){S.mode='local';S.screen='setup';render();return window.scrollTo({top:0})}
+  if(b.id==='create'){
+    ME.name=clean($('#myname')?.value);ls('sqt-name',ME.name);
+    if(!ME.name){O.fail='Entrez votre prénom pour créer une partie.';return render()}
+    b.disabled=true;enter(code4(),true);
+  }
+});
+app.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='joinf'){
+    ME.name=clean($('#myname')?.value);ls('sqt-name',ME.name);
+    const c=($('#jcode')?.value||'').toLowerCase().replace(/[^a-z]/g,'');
+    if(!ME.name){O.fail='Entrez votre prénom pour rejoindre.';return render()}
+    if(c.length!==4){O.fail='Le code fait 4 lettres.';return render()}
+    return enter(c,isHostOf(c));
+  }
+  const i=$('#pname'),v=clean(i?.value);
+  if(!v||S.players.length>=8)return;
+  if(S.demo){S.players=[];S.demo=false}
+  let n=v,k=2;while(S.players.includes(n))n=v+' '+k++;
+  S.players.push(n);savePrefs();render();$('#pname')?.focus();
+});
+hud.addEventListener('click',e=>{
+  const b=e.target.closest('#quit');if(!b)return;
+  if(b.dataset.sure){clearInterval(timer);if(S.mode==='online')return leaveGame();return go('setup')}
+  b.dataset.sure='1';b.textContent='Quitter ?';b.style.width='auto';b.style.padding='0 12px';b.style.borderRadius='999px';
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕';b.removeAttribute('style')}},2500);
+});
+
+/* ---------- connexion en ligne (Supabase) ---------- */
+const CFG=window.SQT_CONFIG||{};
+const hasSupa=!!(CFG.supabaseUrl&&CFG.supabaseKey&&/^https:\/\//.test(CFG.supabaseUrl));
+let roomMsg='';
+async function supaRoom(){
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.106.1/+esm');
+  const client=createClient(CFG.supabaseUrl.trim(),CFG.supabaseKey.trim(),{auth:{persistSession:false,autoRefreshToken:false}});
+  const me=rid(12);
+  return{join:async name=>{
+    const H={},PH=[],CH=[];let conn=false;
+    const ch=client.channel(name,{config:{broadcast:{self:false},presence:{key:me}}});
+    for(const t of['state','act'])ch.on('broadcast',{event:t},({payload})=>{
+      if(!payload||typeof payload!=='object')return;const peer=String(payload.p||'');
+      (H[t]||[]).forEach(f=>{try{f({topic:t,data:payload.d,peer,isMe:peer===me,sameTab:peer===me,by:null,kind:'viewer',guest:false})}catch(e){console.error(e)}});
+    });
+    const pe=(kind,key)=>{if(key===me)return;const p={peer:String(key),isMe:false};PH.forEach(f=>f({peers:[],joined:kind==='j'?[p]:[],left:kind==='l'?[p]:[],updated:[]}))};
+    ch.on('presence',{event:'join'},({key})=>pe('j',key));
+    ch.on('presence',{event:'leave'},({key})=>pe('l',key));
+    const setConn=c=>{if(c!==conn){conn=c;CH.forEach(f=>f(c))}};
+    await new Promise((res,rej)=>{let done=false;const to=setTimeout(()=>{if(!done){done=true;rej(new Error('timeout'))}},12000);
+      ch.subscribe(st=>{
+        if(st==='SUBSCRIBED'){setConn(true);ch.track({t:Date.now()}).catch(()=>{});if(!done){done=true;clearTimeout(to);res()}}
+        else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setConn(false);
+      });
+    });
+    return{
+      emit:(t,d)=>conn?Promise.resolve(ch.send({type:'broadcast',event:t,payload:{p:me,d}})).then(()=>{}):Promise.resolve(),
+      on:(t,f)=>{(H[t]=H[t]||[]).push(f);return()=>{H[t]=(H[t]||[]).filter(x=>x!==f)}},
+      onPeers:f=>{PH.push(f);return()=>{}},
+      onConnection:f=>{CH.push(f);setTimeout(()=>f(conn),0);return()=>{}},
+      connected:()=>conn,
+      leave:async()=>{try{await client.removeChannel(ch)}catch(e){}}
+    };
+  }};
+}
+function getRoom(){
+  if(hasSupa)return supaRoom();
+  if(window.claude?.use)return window.claude.use('room');
+  return Promise.resolve(null);
+}
+
+/* ---------- démarrage ---------- */
+const snapObj=()=>({...S,mode:S.mode==='online'?'menu':S.mode,resume:S.mode==='online'?S.code:null});
+function snap(){window.claude?.hot?.snapshot?.(snapObj);ls('sqt-state',JSON.stringify(snapObj()))}
+function start(d){
+  S=d&&d.mode&&d.screen?d:fresh();
+  if(S.screen==='home')S.screen='setup';
+  if(!Array.isArray(S.packs)||!S.packs.length)S.packs=['classique'];
+  if(S.screen==='fingers')S.count=-1;
+  let pend=S.resume||null;S.resume=null;
+  const hc=hashCode();if(!pend&&hc&&isHostOf(hc))pend=hc;
+  render();
+  if(!hasSupa&&!window.claude?.use){roomSt='none';roomMsg='Le mode en ligne n\'est pas encore configuré : il faut renseigner config.js (voir le guide). Le mode « un seul téléphone » marche déjà.';if(S.mode==='menu')render();return}
+  getRoom().then(r=>{
+    room=r;roomSt=r?'ok':'none';
+    if(r&&pend&&ME.name&&S.mode==='menu')enter(pend,isHostOf(pend));
+    else if(S.mode==='menu')render();
+  }).catch(()=>{roomSt='none';roomMsg=navigator.onLine===false?'Pas de connexion internet : le mode en ligne reviendra avec le réseau. Le mode « un seul téléphone » marche hors ligne.':'Impossible de joindre le serveur du mode en ligne. Vérifiez config.js, ou rouvrez l\'appli dans un instant.';if(S.mode==='menu')render()});
+}
+let saved=null;try{saved=JSON.parse(ls('sqt-state')||'null')}catch(e){}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??saved??{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

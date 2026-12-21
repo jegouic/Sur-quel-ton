@@ -1,0 +1,18 @@
+# Optionnel : garde le projet Supabase gratuit éveillé en le sollicitant tous les 3 jours.
+# À placer dans le dépôt sous le chemin : .github/workflows/keepalive.yml
+# Il lit l'URL et la clé directement dans config.js (elles sont déjà publiques).
+name: Supabase réveil
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Solliciter la base
+        run: |
+          URL=$(grep -o 'supabaseUrl: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/')
+          KEY=$(grep -o 'supabaseKey: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/')
+          curl -s -o /dev/null -w "%{http_code}\n" "$URL/rest/v1/pings?select=id&limit=1" -H "apikey: $KEY"
